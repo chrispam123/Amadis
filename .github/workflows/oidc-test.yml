@@ -1,0 +1,49 @@
+name: CI-004.2 - Amadís OIDC
+
+# Solo se ejecuta manualmente desde GitHub Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+jobs:
+  identity:
+    if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Definir el ARN en Settings > Secrets and variables > Actions > Secrets.
+      ROLE_ARN: ${{ secrets.AWS_OIDC_PROBE_ROLE_ARN }}
+      SESSION_NAME: amadis-probe-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Comprobar el rol de prueba configurado
+        shell: bash
+        run: |
+          if [[ ! "$ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/amadis-github-actions-oidc-probe$ ]]; then
+            echo "::error::Revisa el secreto AWS_OIDC_PROBE_ROLE_ARN."
+            exit 1
+          fi
+
+      # Solicitar credenciales temporales sin descargar el código del repositorio.
+      - name: Autenticar con AWS mediante OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-south-2
+          role-to-assume: ${{ env.ROLE_ARN }}
+          role-session-name: ${{ env.SESSION_NAME }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+
+      - name: Verificar la identidad sin imprimir el ARN
+        shell: bash
+        run: |
+          actual=$(aws sts get-caller-identity --query Arn --output text)
+          expected="${ROLE_ARN/:iam:/:sts:}"
+          expected="${expected/:role\//:assumed-role\/}/$SESSION_NAME"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::La identidad de AWS no coincide con la sesión esperada."
+            exit 1
+          fi
+          echo "Amadís confirmó la identidad del rol de prueba mediante OIDC."
