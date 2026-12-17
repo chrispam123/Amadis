@@ -1,5 +1,13 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.10.0"
+
+  # El bucket y el perfil se configuran durante init, fuera de Git.
+  backend "s3" {
+    key          = "production/terraform.tfstate"
+    region       = "eu-south-2"
+    encrypt      = true
+    use_lockfile = true
+  }
 
   required_providers {
     aws = {

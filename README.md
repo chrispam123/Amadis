@@ -92,7 +92,7 @@ La definición web se llama `prop004-fresa-propainter` y usa la etiqueta mutable
 
 ### Revisar el entorno existente
 
-Usa AWS CLI con el perfil local `gpu` y Terraform 1.5 o superior. El proveedor adicional de `us-east-1` gestiona WAF para CloudFront. Desde la copia que contiene el estado de producción puedes consultar la cuenta y los destinos.
+Usa AWS CLI con el perfil local `gpu` y Terraform 1.10 o superior. El proveedor adicional de `us-east-1` gestiona WAF para CloudFront. Desde una copia inicializada con el backend S3 de producción puedes consultar la cuenta y los destinos.
 
 ```powershell
 aws sts get-caller-identity --profile gpu --query Account --output text
@@ -102,12 +102,12 @@ terraform -chdir=infra output -raw prop004_frontend_bucket
 terraform -chdir=infra output -raw prop004_frontend_distribution_id
 ```
 
-Comprueba que las cuentas coinciden. El estado actual es local. **Una copia nueva de Git no incluye el estado de producción.** Antes de administrar el despliegue existente, recupera el estado correcto y la configuración local. No apliques un plan que intente recrear los recursos existentes.
+Comprueba que las cuentas coinciden. El estado se guarda en S3 con cifrado, versionado y bloqueo nativo. El bucket se administra por separado. En una copia nueva prepara primero el archivo privado `infra/backend.hcl` con `bucket`, `profile` y `allowed_account_ids` del entorno autorizado. Ejecuta el init indicado abajo antes de consultar los outputs. Si falta el estado o el plan propone recrear la infraestructura, detente y verifica el destino. No reutilices planes guardados antes de la migración.
 
 Para preparar la revisión de infraestructura usa [terraform.tfvars.example](infra/terraform.tfvars.example) como guía para el correo de avisos. Conserva el archivo local existente si ya está configurado.
 
 ```powershell
-terraform -chdir=infra init
+terraform -chdir=infra init "-backend-config=backend.hcl"
 terraform -chdir=infra fmt -check -recursive
 terraform -chdir=infra validate
 terraform -chdir=infra plan

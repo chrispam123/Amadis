@@ -66,3 +66,6 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Configuración privada del estado remoto de Terraform
+/infra/backend.hcl
