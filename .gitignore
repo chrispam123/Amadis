@@ -1,0 +1,68 @@
+# Configuración privada y credenciales locales. Las plantillas deben llevar datos ficticios.
+.env*
+!.env.example
+.aws/
+.docker/
+.docker-ecr-*/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Terraform: conservar .terraform.lock.hcl y terraform.tfvars.example en Git.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.*
+*.tfvars
+*.tfvars.json
+.terraform.tfstate.lock.info
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log
+/infra/prop004_api.zip
+
+# Python: entornos, cachés y resultados de pruebas.
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Dependencias y compilaciones del frontend.
+node_modules/
+.pnpm-store/
+.vite/
+/frontend/dist/
+/frontend/dist-instrumento/
+/frontend/coverage/
+npm-debug.log*
+pnpm-debug.log*
+
+# Datos locales del laboratorio. El código de experiments/ se versiona.
+/ALPHA-002.zip
+/ALPHA-002/outputs/
+/prop003/outputs/
+/prop004/inputs/
+/prop004/outputs/
+/fresa.mp4
+/experiments/**/inputs/
+/experiments/**/outputs/
+
+# Maquetas independientes de la aplicación.
+/mockups/
+/frontend/instrumento-preview.html
+/frontend/vite.instrumento.config.js
+/frontend/src/instrumento-preview.css
+/frontend/src/instrumento-preview-overrides.css
+/frontend/src/instrumento-preview.jsx
+/frontend/src/assets/referencia-visual.png
+
+# Metadatos del sistema operativo.
+.DS_Store
+Thumbs.db
+Desktop.ini

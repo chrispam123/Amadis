@@ -1,0 +1,2 @@
+# Copia este archivo como terraform.tfvars y sustituye el correo de ejemplo.
+budget_email = "tu-correo@example.com"

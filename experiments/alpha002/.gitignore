@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.venv*/
+outputs/*
+!outputs/alpha002/
+outputs/alpha002/data/
+outputs/alpha002/*.npy

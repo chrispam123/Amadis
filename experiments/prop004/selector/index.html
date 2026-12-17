@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PROP-004 · Selector de máscara</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #20252b; background: #f3f5f7; }
+    body { max-width: 980px; margin: 0 auto; padding: 24px; }
+    h1 { margin-bottom: 4px; }
+    p { line-height: 1.5; }
+    .card { background: white; border: 1px solid #d9dee5; border-radius: 12px; padding: 18px; margin: 16px 0; }
+    .limits { background: #eef5ff; border-color: #c6dcff; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .metadata { color: #48515b; font-size: .95rem; }
+    .status { min-height: 1.5em; font-weight: 600; }
+    .error { color: #a51d24; }
+    .good { color: #176b3a; }
+    button, input[type=file] { font: inherit; }
+    button { border: 0; border-radius: 7px; padding: 10px 14px; background: #155eef; color: white; cursor: pointer; }
+    button.secondary { background: #596579; }
+    button:disabled { background: #aab2bd; cursor: not-allowed; }
+    #previewWrap { width: 100%; overflow: auto; background: #14171b; display: grid; place-items: center; min-height: 170px; border-radius: 8px; }
+    #preview { display: block; max-width: 100%; max-height: 60vh; width: auto; height: auto; touch-action: none; cursor: crosshair; }
+    video { display: none; }
+    input[type=range] { flex: 1; min-width: 220px; }
+    .small { font-size: .9rem; color: #59636f; }
+    code { background: #edf0f3; padding: 2px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Selector de marca fija</h1>
+  <p>Abre un vídeo, elige un fotograma representativo y dibuja un rectángulo alrededor de la marca. La herramienta crea una máscara que cubre esa misma zona en todos los fotogramas.</p>
+
+  <section class="card limits">
+    <strong>Límites de esta primera versión</strong>
+    <ul>
+      <li>Duración máxima: 10 segundos.</li>
+      <li>Tamaño máximo: 640 × 360 píxeles.</li>
+      <li>Vídeo MP4. La máscara se guardará con las dimensiones exactas del vídeo.</li>
+    </ul>
+    <p class="small">El vídeo se abre en tu navegador; esta página no lo sube a internet. La máscara es rectangular y sirve para una marca que permanece fija.</p>
+  </section>
+
+  <section class="card">
+    <label for="videoFile"><strong>1. Selecciona el vídeo MP4</strong></label>
+    <div class="row" style="margin-top:10px">
+      <input id="videoFile" type="file" accept="video/mp4,.mp4">
+      <span id="metadata" class="metadata"></span>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite">Selecciona un vídeo para empezar.</div>
+    <video id="sourceVideo" muted playsinline preload="metadata"></video>
+  </section>
+
+  <section class="card">
+    <strong>2. Busca un fotograma y selecciona la marca</strong>
+    <div class="row" style="margin:12px 0">
+      <span id="timeLabel">0.00 s</span>
+      <input id="timeSlider" type="range" min="0" max="0" step="0.01" value="0" disabled aria-label="Fotograma del vídeo">
+    </div>
+    <p class="small">Arrastra sobre la imagen para dibujar el rectángulo. Puedes cambiar de fotograma para revisar que la marca no se mueve.</p>
+    <div id="previewWrap"><canvas id="preview" aria-label="Fotograma para seleccionar la marca"></canvas></div>
+    <div class="row" style="margin-top:12px">
+      <button id="clearButton" class="secondary" disabled>Quitar selección</button>
+      <button id="maskButton" class="secondary" disabled>Previsualizar máscara</button>
+      <button id="downloadButton" disabled>Descargar mark_mask.png</button>
+    </div>
+    <div id="selectionInfo" class="metadata" style="margin-top:10px"></div>
+  </section>
+
+  <script>
+    (() => {
+      const MAX_SECONDS = 10;
+      const MAX_WIDTH = 640;
+      const MAX_HEIGHT = 360;
+      const fileInput = document.querySelector('#videoFile');
+      const video = document.querySelector('#sourceVideo');
+      const canvas = document.querySelector('#preview');
+      const ctx = canvas.getContext('2d');
+      const slider = document.querySelector('#timeSlider');
+      const timeLabel = document.querySelector('#timeLabel');
+      const status = document.querySelector('#status');
+      const metadata = document.querySelector('#metadata');
+      const selectionInfo = document.querySelector('#selectionInfo');
+      const clearButton = document.querySelector('#clearButton');
+      const maskButton = document.querySelector('#maskButton');
+      const downloadButton = document.querySelector('#downloadButton');
+      let objectUrl = null;
+      let selection = null;
+      let dragStart = null;
+      let showMask = false;
+      let validVideo = false;
+
+      function setStatus(message, kind = '') {
+        status.textContent = message;
+        status.className = `status ${kind}`;
+      }
+
+      function updateButtons() {
+        clearButton.disabled = !selection;
+        maskButton.disabled = !selection || !validVideo;
+        downloadButton.disabled = !selection || !validVideo;
+        selectionInfo.textContent = selection
+          ? `Selección: x=${selection.x}, y=${selection.y}, ancho=${selection.w}, alto=${selection.h} píxeles.`
+          : '';
+      }
+
+      function drawFrame() {
+        if (!validVideo || !video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        if (selection) {
+          if (showMask) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.fillRect(selection.x, selection.y, selection.w, selection.h);
+          } else {
+            ctx.fillStyle = 'rgba(255, 40, 40, 0.30)';
+            ctx.fillRect(selection.x, selection.y, selection.w, selection.h);
+          }
+          ctx.strokeStyle = showMask ? '#ffffff' : '#ff2929';
+          ctx.lineWidth = Math.max(2, canvas.width / 320);
+          ctx.setLineDash(showMask ? [] : [8, 5]);
+          ctx.strokeRect(selection.x, selection.y, selection.w, selection.h);
+          ctx.setLineDash([]);
+        }
+      }
+
+      function canvasPoint(event) {
+        const bounds = canvas.getBoundingClientRect();
+        return {
+          x: Math.max(0, Math.min(canvas.width, Math.round((event.clientX - bounds.left) * canvas.width / bounds.width))),
+          y: Math.max(0, Math.min(canvas.height, Math.round((event.clientY - bounds.top) * canvas.height / bounds.height)))
+        };
+      }
+
+      function finishSelection(point) {
+        if (!dragStart) return;
+        const x = Math.min(dragStart.x, point.x);
+        const y = Math.min(dragStart.y, point.y);
+        const w = Math.abs(point.x - dragStart.x);
+        const h = Math.abs(point.y - dragStart.y);
+        dragStart = null;
+        if (w < 1 || h < 1) {
+          setStatus('La selección es demasiado pequeña. Dibuja un rectángulo más grande.', 'error');
+          return;
+        }
+        selection = { x, y, w, h };
+        showMask = false;
+        drawFrame();
+        updateButtons();
+        setStatus('Selección lista. Revísala y descarga la máscara cuando esté bien.', 'good');
+      }
+
+      fileInput.addEventListener('change', () => {
+        validVideo = false;
+        selection = null;
+        showMask = false;
+        metadata.textContent = '';
+        slider.disabled = true;
+        canvas.width = 0;
+        canvas.height = 0;
+        updateButtons();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!file.type.startsWith('video/') && !file.name.toLowerCase().endsWith('.mp4')) {
+          setStatus('Selecciona un archivo de vídeo MP4.', 'error');
+          return;
+        }
+        objectUrl = URL.createObjectURL(file);
+        video.src = objectUrl;
+        setStatus('Leyendo las propiedades del vídeo…');
+      });
+
+      video.addEventListener('loadedmetadata', () => {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        const duration = video.duration;
+        metadata.textContent = `${width}×${height} · ${Number.isFinite(duration) ? duration.toFixed(2) : 'duración desconocida'} s`;
+        const problems = [];
+        if (!Number.isFinite(duration) || duration <= 0) problems.push('no se pudo determinar la duración');
+        else if (duration > MAX_SECONDS + 0.01) problems.push(`dura más de ${MAX_SECONDS} segundos`);
+        if (width > MAX_WIDTH || height > MAX_HEIGHT) problems.push(`supera ${MAX_WIDTH}×${MAX_HEIGHT} píxeles`);
+        if (problems.length) {
+          setStatus(`Vídeo no admitido: ${problems.join(' y ')}.`, 'error');
+          video.removeAttribute('src');
+          video.load();
+          return;
+        }
+        validVideo = true;
+        canvas.width = width;
+        canvas.height = height;
+        slider.max = String(duration);
+        slider.value = '0';
+        slider.disabled = false;
+        video.currentTime = 0;
+        drawFrame();
+        updateButtons();
+        setStatus('Vídeo válido. Elige un fotograma y dibuja la zona fija de la marca.', 'good');
+      });
+
+      video.addEventListener('loadeddata', drawFrame);
+
+      video.addEventListener('error', () => {
+        validVideo = false;
+        updateButtons();
+        setStatus('No se pudo abrir el vídeo. Comprueba que sea un MP4 reproducible.', 'error');
+      });
+
+      video.addEventListener('seeked', () => {
+        slider.value = String(video.currentTime);
+        timeLabel.textContent = `${video.currentTime.toFixed(2)} s`;
+        drawFrame();
+      });
+
+      slider.addEventListener('input', () => {
+        const time = Number(slider.value);
+        timeLabel.textContent = `${time.toFixed(2)} s`;
+        video.currentTime = time;
+      });
+
+      canvas.addEventListener('pointerdown', event => {
+        if (!validVideo) return;
+        canvas.setPointerCapture(event.pointerId);
+        dragStart = canvasPoint(event);
+      });
+      canvas.addEventListener('pointerup', event => finishSelection(canvasPoint(event)));
+      canvas.addEventListener('pointercancel', () => { dragStart = null; });
+
+      clearButton.addEventListener('click', () => {
+        selection = null;
+        showMask = false;
+        drawFrame();
+        updateButtons();
+        setStatus('Selección eliminada. Dibuja un rectángulo nuevo.');
+      });
+
+      maskButton.addEventListener('click', () => {
+        showMask = !showMask;
+        maskButton.textContent = showMask ? 'Volver a la imagen' : 'Previsualizar máscara';
+        drawFrame();
+      });
+
+      downloadButton.addEventListener('click', () => {
+        if (!selection || !validVideo) return;
+        const mask = document.createElement('canvas');
+        mask.width = canvas.width;
+        mask.height = canvas.height;
+        const maskCtx = mask.getContext('2d');
+        maskCtx.fillStyle = '#000000';
+        maskCtx.fillRect(0, 0, mask.width, mask.height);
+        maskCtx.fillStyle = '#ffffff';
+        maskCtx.fillRect(selection.x, selection.y, selection.w, selection.h);
+        mask.toBlob(blob => {
+          if (!blob) {
+            setStatus('No se pudo crear el PNG de la máscara.', 'error');
+            return;
+          }
+          const link = document.createElement('a');
+          const url = URL.createObjectURL(blob);
+          link.href = url;
+          link.download = 'mark_mask.png';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setStatus(`Máscara descargada: ${mask.width}×${mask.height}. Blanco = zona a reconstruir; negro = conservar.`, 'good');
+        }, 'image/png');
+      });
+    })();
+  </script>
+</body>
+</html>

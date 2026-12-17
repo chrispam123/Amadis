@@ -1,0 +1,9 @@
+# Keep the upstream 2023 inference code on the NumPy 1.x API.
+numpy==1.26.4
+
+# OpenCV 5 currently pulls NumPy 2.x; pin the compatible OpenCV 4 wheel.
+opencv-python==4.10.0.84
+
+# Pin scientific packages to versions that support the selected NumPy 1.x stack.
+scipy==1.13.1
+scikit-image==0.24.0

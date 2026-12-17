@@ -1,0 +1,7 @@
+# Local inference outputs and metrics are not part of the reusable container image.
+outputs/
+__pycache__/
+*.pyc
+
+# Keep local repository metadata out of Docker's build context.
+.git/

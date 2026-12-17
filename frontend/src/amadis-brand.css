@@ -1,0 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@700&display=swap');
+
+/* Identidad de Amadís, independiente de los estilos del instrumento. */
+:root {
+  --logo-text-color: #3b2749;
+  --logo-particle-primary: #42f5d6;
+  --logo-particle-secondary: #88ffcc;
+  --logo-font: 'Quicksand', sans-serif;
+}
+.amadis-brand-container { display: flex; align-items: center; gap: 12px; padding: 8px 16px; width: fit-content; margin: 16px auto 0; }
+.amadis-symbol-wrapper { position: relative; width: 84px; height: 84px; display: flex; justify-content: center; align-items: center; }
+.amadis-symbol-img { width: 100%; height: 100%; object-fit: contain; transform: rotate(15deg); position: relative; z-index: 2; filter: drop-shadow(2px 4px 6px rgba(59, 39, 73, .2)); }
+.amadis-particle { position: absolute; border-radius: 50%; z-index: 3; opacity: 0; box-shadow: inset -2px -2px 4px rgba(0,0,0,.2), 0 0 10px var(--logo-particle-primary); }
+.amadis-particle-1 { width: 12px; height: 12px; background: var(--logo-particle-primary); top: 10%; right: -10%; animation: amadis-float-magic 3s ease-in-out infinite; }
+.amadis-particle-2 { width: 8px; height: 8px; background: var(--logo-particle-secondary); top: -5%; right: 20%; animation: amadis-float-magic 2.5s ease-in-out infinite .5s; }
+.amadis-particle-3 { width: 14px; height: 14px; background: var(--logo-particle-primary); bottom: 15%; left: -15%; animation: amadis-float-magic 4s ease-in-out infinite 1s; }
+.amadis-wordmark { font-family: var(--logo-font); font-weight: 700; font-size: 2.5rem; color: var(--logo-text-color); margin: 0; letter-spacing: -.5px; line-height: 1; user-select: none; }
+/* Compensamos la altura de la marca para mantener el instrumento visible. */
+.amadis-brand-container + .page-header { padding-top: 42px; }
+@media (max-width: 580px) { .amadis-brand-container + .page-header { padding-top: 24px; } }
+@keyframes amadis-float-magic {
+  0% { transform: translateY(0) scale(.8); opacity: 0; }
+  30% { opacity: .9; }
+  50% { transform: translateY(-15px) scale(1.1); opacity: 1; }
+  80% { opacity: 0; }
+  100% { transform: translateY(-25px) scale(.5); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .amadis-particle { animation: none; opacity: 0; } }

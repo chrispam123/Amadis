@@ -1,0 +1,4 @@
+# Local evaluation and mask preparation for PROP-003 and PROP-004.
+numpy
+Pillow>=9.1
+imageio-ffmpeg

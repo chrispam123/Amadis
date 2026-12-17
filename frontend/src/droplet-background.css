@@ -1,0 +1,9 @@
+/* El lienzo decora el fondo sin impedir la interacción con la aplicación. */
+.gotas-lienzo { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.wrap { position: relative; z-index: 1; }
+.gota-cursor { position: fixed; top: 0; left: 0; z-index: 10; width: 19px; height: 19px; border-radius: 48% 52% 50% 50%; pointer-events: none; visibility: hidden; transform: translate(-50%, -50%); background: radial-gradient(circle at 31% 25%, #fff 0 5%, #fff9 8%, transparent 19%), radial-gradient(circle at 63% 72%, #f8cedfbb, #bba6d07a 47%, #523559ad 75%, #fff8 87%, #65436b99 100%); box-shadow: inset 1px 2px 2px #fff9, inset -2px -2px 3px #654570aa, 0 2px 6px #4d294f60; }
+.gota-cursor.visible { visibility: visible; }
+body.gota-activa, body.gota-activa * { cursor: none !important; }
+@media (max-width: 768px), (hover: none), (pointer: coarse) {
+  .gotas-lienzo, .gota-cursor { display: none; }
+}

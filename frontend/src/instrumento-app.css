@@ -1,0 +1,45 @@
+/* Reducimos un 15 % el tamaño anterior del instrumento (125 % × 0,85 = 106,25 %). */
+.instrument-scale { width: 106.25%; }
+.instrument-scale .machine { zoom: 1.0625; }
+
+/* El lienzo mantiene la proporción del vídeo y nunca ocupa las bandas laterales. */
+.instrument-display { display: flex; align-items: center; justify-content: center; }
+.instrument-hidden-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.instrument-canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; touch-action: none; }
+.instrument-canvas.can-mark { cursor: crosshair; }
+.instrument-canvas:focus-visible { outline: 3px solid #ffe6a7; outline-offset: -3px; }
+/* Iconos vectoriales con un área fija para centrar reproducción y pausa. */
+.play .transport-icon { display: block; width: 24px; height: 24px; fill: currentColor; }
+.instrument-empty { display: grid; gap: 8px; padding: 20px; text-align: center; color: #d6c5d9; font-size: 14px; }
+.instrument-empty span { color: #b8a4bf; font-size: 12px; }
+.instrument-film { display: flex; overflow: hidden; background-image: none; background-color: #382448; }
+.instrument-film img { flex: 1 1 0; min-width: 0; width: 0; height: 100%; object-fit: cover; border-right: 2px solid #1e132b; }
+.instrument-thumb { display: grid; place-items: center; background: #3b2749; font-size: 28px; color: #b8a4bf; }
+.instrument-thumb canvas { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: inherit; }
+.instrument-job { line-height: 1.6; overflow-wrap: anywhere; }
+.instrument-download { display: block; margin-top: 10px; padding: 10px 7px; border: 1px solid #32203f; border-radius: 9px; text-align: center; text-decoration: none; color: #3b2351; background: linear-gradient(#ff9c8b, #ff716b); box-shadow: inset 0 2px #ffd0b9, inset 0 -4px #bd4e5b, 0 4px #211228; font: 700 10px 'DM Sans', system-ui, sans-serif; letter-spacing: .04em; }
+.instrument-download:focus-visible { outline: 3px solid #ffe6a7; outline-offset: 3px; }
+/* El resultado usa el reproductor nativo y se ajusta a la pantalla del instrumento. */
+.instrument-display .instrument-result-player { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; background: #160f1e; }
+.instrument-wait strong { color: #f3e8f2; }
+.instrument-status.error { color: #7d2943; }
+.instrument-status.success { color: #553e68; }
+.instrument-help { max-width: 650px; margin: 8px auto 0; text-align: center; color: #765e73; font: 11px/1.6 'DM Sans', system-ui, sans-serif; }
+.upload.is-disabled { opacity: .55; cursor: not-allowed; }
+.process:disabled, .mark:disabled { opacity: .65; cursor: not-allowed; }
+.instrument-display:fullscreen { background: #160f1e; }
+/* El lienzo crece hasta el mayor tamaño que cabe sin recortar ni deformar el vídeo. */
+.instrument-display:fullscreen .instrument-canvas {
+  width: min(100%, calc(100vh * var(--video-aspect)));
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Estados y preferencias de movimiento de los controles del instrumento. */
+button:disabled { cursor: not-allowed; }
+button:disabled:hover { filter: none; }
+.future-tool { opacity: .4; filter: grayscale(.4); }
+@media (prefers-reduced-motion: reduce) {
+  button, .upload { transition: none; }
+}
