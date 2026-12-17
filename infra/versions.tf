@@ -25,8 +25,14 @@ terraform {
   }
 }
 
+# En CI el perfil vacío permite usar las credenciales temporales de OIDC.
+# En local se mantiene el perfil definido en aws_profile.
+locals {
+  provider_profile = var.aws_profile == "" ? null : var.aws_profile
+}
+
 provider "aws" {
-  profile = var.aws_profile
+  profile = local.provider_profile
   region  = var.aws_region
 
   default_tags {
@@ -42,6 +48,6 @@ provider "aws" {
 # of the region used by the API, S3 bucket, Lambda and Batch environment.
 provider "aws" {
   alias   = "us_east_1"
-  profile = var.aws_profile
+  profile = local.provider_profile
   region  = "us-east-1"
 }
