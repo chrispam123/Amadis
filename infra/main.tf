@@ -4,6 +4,9 @@ data "aws_availability_zones" "available" {
 }
 
 locals {
+  # PROP-001 carga su entrada manualmente solo cuando se repite el diagnóstico.
+  probe_key = "input/probe.txt"
+
   name_prefix          = "prop001-tracer"
   bucket_name          = "${local.name_prefix}-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
   frontend_bucket_name = "prop004-frontend-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
@@ -23,6 +26,8 @@ data "archive_file" "prop004_api" {
   type        = "zip"
   source_dir  = "${path.module}/lambda"
   output_path = "${path.module}/prop004_api.zip"
+  # Evita que la caché local de Python cambie el ZIP de Lambda en CI.
+  excludes = ["__pycache__", "**/__pycache__/**", "**/*.pyc"]
 }
 
 resource "aws_vpc" "lab" {
@@ -270,7 +275,7 @@ resource "aws_cloudfront_distribution" "frontend" {
   viewer_certificate {
     cloudfront_default_certificate = true
     # CloudFront enforces TLSv1 when using its default *.cloudfront.net certificate.
-    minimum_protocol_version       = "TLSv1"
+    minimum_protocol_version = "TLSv1"
   }
 
   web_acl_id = aws_wafv2_web_acl.frontend_api.arn
@@ -296,13 +301,6 @@ resource "aws_s3_bucket_policy" "frontend" {
       }
     }]
   })
-}
-
-resource "aws_s3_object" "probe_input" {
-  bucket       = aws_s3_bucket.lab.id
-  key          = "input/probe.txt"
-  content      = "PROP-001 tracer input: s3 read/write check.\n"
-  content_type = "text/plain"
 }
 
 resource "aws_ecr_repository" "diagnostic" {
@@ -417,7 +415,7 @@ resource "aws_iam_role_policy" "job_s3" {
       Effect = "Allow"
       Action = ["s3:GetObject", "s3:PutObject"]
       Resource = [
-        "${aws_s3_bucket.lab.arn}/input/probe.txt",
+        "${aws_s3_bucket.lab.arn}/${local.probe_key}",
         # PROP-003 reads only its marked video and fixed mask from this input prefix.
         "${aws_s3_bucket.lab.arn}/input/prop003/*",
         # Las entradas del vídeo real de PROP-004 quedan separadas de las pruebas sintéticas.
@@ -534,7 +532,7 @@ resource "aws_batch_job_definition" "probe" {
     environment = [
       { name = "AWS_REGION", value = var.aws_region },
       { name = "INPUT_BUCKET", value = aws_s3_bucket.lab.bucket },
-      { name = "INPUT_KEY", value = aws_s3_object.probe_input.key },
+      { name = "INPUT_KEY", value = local.probe_key },
       { name = "OUTPUT_PREFIX", value = "output/" }
     ]
     logConfiguration = {
