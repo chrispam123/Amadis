@@ -3,11 +3,15 @@ data "aws_iam_openid_connect_provider" "github" {
   url = "https://token.actions.githubusercontent.com"
 }
 
-# STS GetCallerIdentity funciona sin políticas de permisos adjuntas.
-# Este rol solo se utilizará para probar la autenticación de Amadís.
-resource "aws_iam_role" "amadis_github_oidc_probe" {
+# CI-004.3: conservar el rol y el ARN ya verificados por el workflow manual.
+moved {
+  from = aws_iam_role.amadis_github_oidc_probe
+  to   = aws_iam_role.amadis_terraform_plan
+}
+
+resource "aws_iam_role" "amadis_terraform_plan" {
   name        = "amadis-github-actions-oidc-probe"
-  description = "Amadis GitHub Actions OIDC identity check"
+  description = "Amadis GitHub Actions Terraform plan and S3 state locking"
 
   # Exigir la audiencia de STS y el sujeto exacto de main, sin comodines.
   # Los números son los ID públicos del propietario y del repositorio en GitHub.
