@@ -870,6 +870,11 @@ resource "aws_iam_role_policy" "prop004_api_access" {
 resource "aws_cloudwatch_log_group" "prop004_api" {
   name              = "/aws/lambda/prop004-api"
   retention_in_days = 7
+
+  # CD-002.7: cambio autorizado para probar el despliegue desde GitHub Actions.
+  tags = {
+    AmadisApplyProbe = "verified"
+  }
 }
 
 # ZIP packaging keeps the Lambda source in the repository and avoids runtime installs.
