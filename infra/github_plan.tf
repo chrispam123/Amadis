@@ -24,12 +24,22 @@ resource "aws_iam_role_policy" "amadis_terraform_plan" {
         Action   = ["s3:GetObject"]
         Resource = local.plan_state_object
       },
-      # El bloqueo nativo de Terraform es el único objeto que puede crear y borrar.
+      # El bloqueo nativo de Terraform es el único objeto que puede borrar.
       {
         Sid      = "LockProductionState"
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
         Resource = "${local.plan_state_object}.tflock"
+      },
+      # Publicar el plan y el ZIP por ejecución e intento, sin permiso de borrado.
+      {
+        Sid    = "PublishPrivatePlanInputs"
+        Effect = "Allow"
+        Action = "s3:PutObject"
+        Resource = [
+          "${local.plan_state_bucket}/${local.plans_prefix}*/*/terraform.tfplan",
+          "${local.plan_state_bucket}/${local.plans_prefix}*/*/prop004_api.zip"
+        ]
       },
       # Consultar propiedades de los buckets, sin leer vídeos ni archivos del sitio.
       {

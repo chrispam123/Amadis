@@ -85,9 +85,10 @@ if (validation.status !== 0 || report?.valid !== true) {
 }
 console.log("Configuración válida.");
 
-// Código 2 significa diferencias. No usar -out ni publicar mensajes de diagnóstico.
+// Solo el workflow de publicación guarda el plan. CI conserva la consulta sin archivo.
 const plan = run("terraform", [
   "-chdir=infra", "plan", "-input=false", "-lock-timeout=60s", "-detailed-exitcode", "-json",
+  ...(process.argv[2] === "--save-private-plan" ? ["-out=terraform.tfplan"] : []),
 ], true);
 if (![0, 2].includes(plan.status)) fail("Falló terraform plan. Revisa permisos, variables y bloqueo.");
 

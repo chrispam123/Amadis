@@ -1,0 +1,61 @@
+name: CD-002.5.2 - Amadís Plan privado
+
+# Nunca ejecutar automáticamente con aportaciones externas.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# Evitar que dos ejecuciones manuales compitan por el bloqueo del estado.
+concurrency:
+  group: amadis-production-terraform-plan
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    # Los siguientes jobs podrán recuperar las versiones exactas sin publicar artefactos.
+    outputs:
+      plan_version: ${{ steps.publish.outputs.plan_version }}
+      plan_sha256: ${{ steps.publish.outputs.plan_sha256 }}
+      zip_version: ${{ steps.publish.outputs.zip_version }}
+      zip_sha256: ${{ steps.publish.outputs.zip_sha256 }}
+      run_attempt: ${{ steps.publish.outputs.run_attempt }}
+      commit_sha: ${{ steps.publish.outputs.commit_sha }}
+    steps:
+      - name: Descargar la revisión seleccionada sin guardar el token
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Instalar Terraform sin el wrapper que captura la salida
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: 1.16.5
+          terraform_wrapper: false
+
+      - name: Obtener credenciales temporales mediante OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-south-2
+          role-to-assume: ${{ secrets.AWS_OIDC_PROBE_ROLE_ARN }}
+          role-session-name: amadis-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+
+      # Solo se publican en S3 privado. No añadir upload-artifact.
+      - name: Generar y publicar el ZIP y el plan privado
+        id: publish
+        shell: bash
+        env:
+          PLAN_ROLE_ARN: ${{ secrets.AWS_OIDC_PROBE_ROLE_ARN }}
+          TF_VAR_budget_email: ${{ secrets.TF_VAR_BUDGET_EMAIL }}
+          TF_VAR_aws_profile: ""
+          TF_IN_AUTOMATION: "true"
+          TF_INPUT: "false"
+          TF_WORKSPACE: default
+        run: node .github/scripts/publish-plan.mjs
