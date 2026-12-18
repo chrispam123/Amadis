@@ -1,6 +1,6 @@
 # El backend S3 existe fuera de este módulo. Derivar su ARN sin publicar la cuenta.
 locals {
-  plan_state_bucket = "arn:aws:s3:::amadis-tfstate-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+  plan_state_bucket = "arn:aws:s3:::${local.state_bucket_name}"
   plan_state_object = "${local.plan_state_bucket}/production/terraform.tfstate"
 }
 
@@ -13,9 +13,9 @@ resource "aws_iam_role_policy" "amadis_terraform_plan" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "DiscoverWorkspaces"
+        Sid      = "ReadBackendMetadata"
         Effect   = "Allow"
-        Action   = ["s3:ListBucket"]
+        Action   = ["s3:ListBucket", "s3:GetLifecycleConfiguration"]
         Resource = local.plan_state_bucket
       },
       {
@@ -51,6 +51,8 @@ resource "aws_iam_role_policy" "amadis_terraform_plan" {
         Resource = [
           aws_iam_role.amadis_terraform_plan.arn, aws_iam_role.spot_fleet.arn,
           aws_iam_role.amadis_frontend_deploy.arn,
+          # El ARN se conoce antes del alta y permite revisar el diff completo de IAM.
+          "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${aws_iam_role.amadis_terraform_apply.name}",
           aws_iam_role.ecs_instance.arn, aws_iam_role.job.arn, aws_iam_role.prop004_api.arn,
           aws_iam_role.prop004_scheduler_invoke.arn
         ]
