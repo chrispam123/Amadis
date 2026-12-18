@@ -1,6 +1,9 @@
-name: CD-001.4 - Amadís Verificación de producción
+name: CD-001.5.1 - Amadís Despliegue de frontend
 
-# Prueba manual de acceso. No se publica el artefacto ni se invalida la caché.
+# Una publicación a la vez para evitar mezclar versiones.
+concurrency:
+  group: amadis-frontend-production
+  cancel-in-progress: false
 on:
   workflow_dispatch:
 
@@ -53,12 +56,12 @@ jobs:
           echo "Transferencia verificada. El contenido coincide con CI."
 
   # Solo este runner recibe el token OIDC y los secretos del entorno aprobado.
-  preflight:
-    needs: verify
+  deploy:
+    needs: [build, verify]
     if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
     environment: production
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 14
     permissions:
       id-token: write
     steps:
@@ -119,34 +122,68 @@ jobs:
         env:
           BUCKET: ${{ secrets.AWS_FRONTEND_BUCKET }}
           ROLE_ARN: ${{ secrets.AWS_FRONTEND_ROLE_ARN }}
+          EXPECTED: ${{ needs.build.outputs.checksum }}
         run: |
+          # Comprobar de nuevo la copia descargada por el runner de producción.
+          cd dist
+          shopt -s nullglob
+          assets=(assets/*)
+          if [[ ! -s index.html || ! -d assets || ${#assets[@]} -eq 0 ]]; then
+            echo "::error::Faltan archivos en el artefacto."
+            exit 1
+          fi
+          actual=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f1)
+          if [[ "$actual" != "$EXPECTED" || -n "$(find . ! -type f ! -type d -print -quit)" ]]; then
+            echo "::error::El contenido descargado no coincide con CI."
+            exit 1
+          fi
+
+          # PutObject permite exigir el propietario sin listar el bucket.
           account=$(cut -d: -f5 <<< "$ROLE_ARN")
-          if ! aws s3 cp dist/assets/ "s3://$BUCKET/assets/" --recursive --expected-bucket-owner "$account" --only-show-errors >/dev/null 2>&1; then
-            echo "::error::Falló la publicación de assets."
-            exit 1
-          fi
-          if ! aws s3 cp dist/index.html "s3://$BUCKET/index.html" --expected-bucket-owner "$account" --content-type "text/html; charset=utf-8" --only-show-errors >/dev/null 2>&1; then
-            echo "::error::Falló la publicación de index.html."
-            exit 1
-          fi
-          echo "Archivos del frontend publicados."
+          publish_file() {
+            local key="$1" mime="$2" stage="$3" diagnostic reason
+            if ! diagnostic=$(aws s3api put-object --bucket "$BUCKET" --key "$key" --body "$key" \
+              --expected-bucket-owner "$account" --content-type "$mime" 2>&1 >/dev/null); then
+              # Solo registrar categorías fijas. El mensaje original puede contener datos privados.
+              case "$diagnostic" in
+                *AccessDenied*|*Forbidden*|*403*) reason="Acceso denegado o propietario incorrecto" ;;
+                *ExpiredToken*|*InvalidToken*) reason="Sesión temporal inválida o caducada" ;;
+                *NoSuchBucket*) reason="Bucket inexistente" ;;
+                *"No such file"*|*"does not exist"*) reason="Archivo local ausente" ;;
+                *"Unknown options"*|*ParamValidation*|*"Invalid choice"*) reason="Parámetros de AWS CLI inválidos" ;;
+                *"Could not connect"*|*"timed out"*) reason="Error de conexión" ;;
+                *) reason="Error de S3 sin clasificar" ;;
+              esac
+              echo "::error::Publicación de $stage. $reason."
+              exit 1
+            fi
+          }
+
+          # Mantener los tipos MIME admitidos por el validador de CI.
+          for file in "${assets[@]}"; do
+            case "$file" in
+              *.js) mime="text/javascript" ;;
+              *.css) mime="text/css" ;;
+              *.png) mime="image/png" ;;
+              *) echo "::error::Tipo de recurso inesperado."; exit 1 ;;
+            esac
+            publish_file "$file" "$mime" assets
+          done
+          echo "Recursos publicados: ${#assets[@]}"
+          publish_file index.html "text/html; charset=utf-8" index.html
+          echo "index.html publicado."
 
       - name: Invalidar CloudFront
         shell: bash
         env:
           DISTRIBUTION: ${{ secrets.AWS_CLOUDFRONT_DISTRIBUTION_ID }}
         run: |
-          if ! result=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/" "/index.html" --output json 2>/dev/null); then
-            echo "::error::Falló la invalidación de CloudFront."
+          if ! id=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION" --paths "/" "/index.html" --query Invalidation.Id --output text 2>/dev/null) || [[ ! "$id" =~ ^I[A-Za-z0-9]+$ ]]; then
+            echo "::error::S3 actualizado. No se confirmó la creación de la invalidación."
             exit 1
           fi
-          id=$(jq -er '.Invalidation.Id | select(test("^[A-Za-z0-9]+$"))' <<< "$result") || {
-            echo "::error::Respuesta de CloudFront inválida."
-            exit 1
-          }
-          echo "Invalidación creada. ID oculto por seguridad."
           if ! aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION" --id "$id" >/dev/null 2>&1; then
-            echo "::error::No se pudo confirmar la invalidación."
+            echo "::error::S3 actualizado. Invalidación creada, pendiente de confirmar."
             exit 1
           fi
           echo "Caché de CloudFront actualizada."
@@ -154,8 +191,8 @@ jobs:
       - name: Verificar respuesta pública
         shell: bash
         run: |
-          if ! curl --fail --silent --show-error --output /dev/null --max-time 20 https://d3l1j0qlbyug52.cloudfront.net/; then
-            echo "::error::La URL pública no respondió correctamente."
+          if ! curl --fail --silent --output "$RUNNER_TEMP/public.html" --max-time 20 https://d3l1j0qlbyug52.cloudfront.net/ || ! cmp -s dist/index.html "$RUNNER_TEMP/public.html"; then
+            echo "::error::La página pública no respondió o difiere del HTML publicado."
             exit 1
           fi
           echo "Frontend público responde correctamente."
