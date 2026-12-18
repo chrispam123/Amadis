@@ -37,12 +37,13 @@ copies its outputs to S3 before the Spot instance stops.
 Run these commands from the repository root after Terraform has created ECR.
 
 ```powershell
+$AwsProfile = Read-Host "AWS CLI profile name"
 $AccountId = (terraform -chdir=infra output -raw aws_account_id)
 $Region = (terraform -chdir=infra output -raw aws_region)
 $Repository = (terraform -chdir=infra output -raw ecr_repository_url)
 $Registry = "$AccountId.dkr.ecr.$Region.amazonaws.com"
 
-aws ecr get-login-password --profile gpu --region $Region |
+aws ecr get-login-password --profile $AwsProfile --region $Region |
   docker login --username AWS --password-stdin $Registry
 
 docker build --platform linux/amd64 -t prop003-propainter:audio .\prop003
@@ -64,9 +65,9 @@ clean reference elsewhere so the inference role cannot read it.
 ```powershell
 $Bucket = (terraform -chdir=infra output -raw s3_bucket_name)
 aws s3 cp .\ALPHA-002\outputs\alpha002\marked_input.mp4 `
-  "s3://$Bucket/input/prop003/marked_input.mp4" --profile gpu --region $Region
+  "s3://$Bucket/input/prop003/marked_input.mp4" --profile $AwsProfile --region $Region
 aws s3 cp .\ALPHA-002\outputs\alpha002\mark_mask.png `
-  "s3://$Bucket/input/prop003/mark_mask.png" --profile gpu --region $Region
+  "s3://$Bucket/input/prop003/mark_mask.png" --profile $AwsProfile --region $Region
 
 terraform -chdir=infra plan
 ```
