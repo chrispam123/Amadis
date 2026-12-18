@@ -50,6 +50,7 @@ resource "aws_iam_role_policy" "amadis_terraform_plan" {
         Action = ["iam:GetRole", "iam:GetRolePolicy", "iam:ListRolePolicies", "iam:ListAttachedRolePolicies", "iam:ListRoleTags"]
         Resource = [
           aws_iam_role.amadis_terraform_plan.arn, aws_iam_role.spot_fleet.arn,
+          aws_iam_role.amadis_frontend_deploy.arn,
           aws_iam_role.ecs_instance.arn, aws_iam_role.job.arn, aws_iam_role.prop004_api.arn,
           aws_iam_role.prop004_scheduler_invoke.arn
         ]
