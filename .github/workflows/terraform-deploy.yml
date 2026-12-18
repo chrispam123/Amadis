@@ -1,4 +1,4 @@
-name: CD-002.5.2 - Amadís Plan privado
+name: CD-002.5.3 - Amadís Plan privado y verificación
 
 # Nunca ejecutar automáticamente con aportaciones externas.
 on:
@@ -59,3 +59,39 @@ jobs:
           TF_INPUT: "false"
           TF_WORKSPACE: default
         run: node .github/scripts/publish-plan.mjs
+
+  # GitHub exige la aprobación del entorno antes de emitir credenciales para este job.
+  verify:
+    name: Verificar plan y ZIP privados
+    needs: plan
+    if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
+    environment: infrastructure-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Descargar el mismo commit que generó el plan
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Obtener credenciales temporales del rol de infraestructura
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: eu-south-2
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
+          role-session-name: amadis-verify-${{ github.run_id }}-${{ github.run_attempt }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+
+      # El intento de publicación puede diferir si solo se reintenta este job.
+      - name: Descargar versiones exactas y comprobar SHA-256
+        env:
+          APPLY_ROLE_ARN: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
+          PLAN_ATTEMPT: ${{ needs.plan.outputs.run_attempt }}
+          PLAN_COMMIT: ${{ needs.plan.outputs.commit_sha }}
+          PLAN_VERSION: ${{ needs.plan.outputs.plan_version }}
+          PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
+          ZIP_VERSION: ${{ needs.plan.outputs.zip_version }}
+          ZIP_SHA256: ${{ needs.plan.outputs.zip_sha256 }}
+        run: node .github/scripts/verify-plan.mjs
