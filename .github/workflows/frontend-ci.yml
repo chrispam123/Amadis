@@ -1,8 +1,18 @@
 name: CI-005 - Amadís Frontend
 
-# Ejecución manual. El trabajo solo necesita leer el repositorio.
+# CI manual valida sin publicar. CD solicita el artefacto de esta misma ejecución.
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      share_artifact:
+        type: boolean
+        default: false
+    outputs:
+      artifact_name:
+        value: ${{ jobs.build.outputs.artifact_name }}
+      checksum:
+        value: ${{ jobs.build.outputs.checksum }}
 
 permissions:
   contents: read
@@ -12,6 +22,9 @@ jobs:
     if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      artifact_name: ${{ steps.package.outputs.name }}
+      checksum: ${{ steps.package.outputs.checksum }}
     defaults:
       run:
         working-directory: frontend
@@ -43,6 +56,27 @@ jobs:
       - name: Compilar React con Vite
         run: pnpm run build
 
-      # Solo validación local en el runner. No publicar ni guardar dist como artefacto.
+      # Validar antes de compartir cualquier archivo en el repositorio público.
       - name: Validar el contenido de dist
         run: node ../.github/scripts/validate-frontend.mjs
+
+      # Huella de nombres y contenidos, independiente de fechas y permisos del ZIP.
+      - name: Identificar la compilación validada
+        if: inputs.share_artifact
+        id: package
+        working-directory: frontend/dist
+        shell: bash
+        run: |
+          echo "name=amadis-frontend-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          checksum=$(find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d ' ' -f1)
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+
+      - name: Compartir solo dist durante un día
+        if: inputs.share_artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: frontend/dist/
+          retention-days: 1
+          if-no-files-found: error
+          include-hidden-files: false
