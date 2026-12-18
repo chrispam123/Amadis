@@ -1,0 +1,48 @@
+name: CI-005 - Amadís Frontend
+
+# Ejecución manual. El trabajo solo necesita leer el repositorio.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Descargar solo el frontend y el validador
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /frontend/
+            /.github/scripts/validate-frontend.mjs
+
+      - name: Preparar Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.22.1'
+          package-manager-cache: false
+
+      # Aislar pnpm de las dependencias del proyecto y de la instalación del runner.
+      - name: Instalar pnpm
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pnpm@11.25.0
+          echo "$RUNNER_TEMP/tools/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Instalar las dependencias bloqueadas
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Compilar React con Vite
+        run: pnpm run build
+
+      # Solo validación local en el runner. No publicar ni guardar dist como artefacto.
+      - name: Validar el contenido de dist
+        run: node ../.github/scripts/validate-frontend.mjs
