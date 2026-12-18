@@ -24,8 +24,9 @@ function aws(args) {
   return JSON.parse(result.stdout);
 }
 
-try {
-  if (!account || env.GITHUB_REPOSITORY !== "chrispam123/Amadis" ||
+// La devolución de control mantiene vivos los archivos hasta terminar el despliegue.
+export function withVerifiedPlan(consume) {
+  if (env.GITHUB_ACTIONS !== "true" || !account || env.GITHUB_REPOSITORY !== "chrispam123/Amadis" ||
       env.GITHUB_REF !== "refs/heads/main" || env.GITHUB_EVENT_NAME !== "workflow_dispatch" ||
       !/^[a-f0-9]{40}$/.test(env.GITHUB_SHA) || env.PLAN_COMMIT !== env.GITHUB_SHA ||
       ![run, attempt, env.GITHUB_RUN_ATTEMPT].every(id => /^[1-9]\d*$/.test(id)) ||
@@ -37,14 +38,14 @@ try {
   }
 
   stage = "comprobación de identidad OIDC";
-  const session = "amadis-verify-" + run + "-" + env.GITHUB_RUN_ATTEMPT;
+  const session = "amadis-apply-" + run + "-" + env.GITHUB_RUN_ATTEMPT;
   const expected = "arn:aws:sts::" + account + ":assumed-role/" + role + "/" + session;
   if (aws(["sts", "get-caller-identity"]).Arn !== expected) throw new Error();
 
-  // El directorio privado solo existe durante la verificación de este job.
+  // El directorio privado se elimina incluso si falla Terraform.
   process.umask(0o077);
   stage = "preparación del directorio temporal";
-  const dir = mkdtempSync(join(tmpdir(), "amadis-verify-"));
+  const dir = mkdtempSync(join(tmpdir(), "amadis-apply-"));
   try {
     for (const [name, version, hash] of files) {
       stage = "descarga de la versión de " + name;
@@ -62,11 +63,11 @@ try {
           digest.toString("base64") !== response.ChecksumSHA256) throw new Error();
       console.log(name + " verificado por versión y SHA-256.");
     }
+    consume(dir, account);
     stage = "limpieza temporal";
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-} catch {
-  console.error("::error::Falló la fase de " + stage + ".");
-  process.exitCode = 1;
 }
+
+export function verificationStage() { return stage; }

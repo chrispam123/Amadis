@@ -1,4 +1,4 @@
-name: CD-002.6.1 - Amadís Revisión del plan privado
+name: CD-002.6.2 - Amadís Terraform Apply protegido
 
 # Nunca ejecutar automáticamente con aportaciones externas.
 on:
@@ -61,8 +61,8 @@ jobs:
         run: node .github/scripts/publish-plan.mjs
 
   # GitHub exige la aprobación del entorno antes de emitir credenciales para este job.
-  verify:
-    name: Verificar plan y ZIP privados
+  apply:
+    name: Verificar y aplicar el plan aprobado
     needs: plan
     if: github.repository == 'chrispam123/Amadis' && github.ref == 'refs/heads/main'
     environment: infrastructure-production
@@ -75,18 +75,28 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      - name: Instalar Terraform sin el wrapper que captura la salida
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
+        with:
+          terraform_version: 1.16.5
+          terraform_wrapper: false
+
       - name: Obtener credenciales temporales del rol de infraestructura
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           aws-region: eu-south-2
           role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
-          role-session-name: amadis-verify-${{ github.run_id }}-${{ github.run_attempt }}
+          role-session-name: amadis-apply-${{ github.run_id }}-${{ github.run_attempt }}
           role-duration-seconds: 900
           mask-aws-account-id: true
 
       # El intento de publicación puede diferir si solo se reintenta este job.
-      - name: Descargar versiones exactas y comprobar SHA-256
+      - name: Verificar versiones, SHA-256 y alcance antes de aplicar
         env:
+          TF_IN_AUTOMATION: "true"
+          TF_INPUT: "false"
+          TF_WORKSPACE: default
+          TF_VAR_aws_profile: ""
           APPLY_ROLE_ARN: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
           PLAN_ATTEMPT: ${{ needs.plan.outputs.run_attempt }}
           PLAN_COMMIT: ${{ needs.plan.outputs.commit_sha }}
@@ -94,4 +104,4 @@ jobs:
           PLAN_SHA256: ${{ needs.plan.outputs.plan_sha256 }}
           ZIP_VERSION: ${{ needs.plan.outputs.zip_version }}
           ZIP_SHA256: ${{ needs.plan.outputs.zip_sha256 }}
-        run: node .github/scripts/verify-plan.mjs
+        run: node .github/scripts/terraform-apply.mjs

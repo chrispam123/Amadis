@@ -34,8 +34,8 @@ export function classify(plan) {
 }
 
 // El JSON incluye valores privados. Solo salen textos predefinidos y contadores.
-export function reviewPlan() {
-  const result = spawnSync("terraform", ["-chdir=infra", "show", "-json", "terraform.tfplan"], {
+export function reviewPlan(path = "terraform.tfplan") {
+  const result = spawnSync("terraform", ["-chdir=infra", "show", "-json", path], {
     encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024,
   });
   if (result.status !== 0) throw new Error();
@@ -54,4 +54,5 @@ export function reviewPlan() {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.join("\n\n") + "\n");
   console.log(summary[2]);
   if (scope === "blocked") throw new Error();
+  return scope;
 }
