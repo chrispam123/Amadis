@@ -90,31 +90,6 @@ El despliegue es manual. El estado de Terraform se conserva por separado.
 
 La definición web se llama `prop004-fresa-propainter` y usa la etiqueta mutable `prop004-web-v1`. Publicar sobre esa etiqueta puede cambiar lo que ejecuten los trabajos posteriores. Las imágenes de diagnóstico son independientes.
 
-### Revisar el entorno existente
-
-Usa AWS CLI con el perfil local `gpu` y Terraform 1.10 o superior. El proveedor adicional de `us-east-1` gestiona WAF para CloudFront. Desde una copia inicializada con el backend S3 de producción puedes consultar la cuenta y los destinos.
-
-```powershell
-aws sts get-caller-identity --profile gpu --query Account --output text
-terraform -chdir=infra output -raw aws_account_id
-terraform -chdir=infra output -raw prop004_frontend_url
-terraform -chdir=infra output -raw prop004_frontend_bucket
-terraform -chdir=infra output -raw prop004_frontend_distribution_id
-```
-
-Comprueba que las cuentas coinciden. El estado se guarda en S3 con cifrado, versionado y bloqueo nativo. El bucket se administra por separado. En una copia nueva prepara primero el archivo privado `infra/backend.hcl` con `bucket`, `profile` y `allowed_account_ids` del entorno autorizado. Ejecuta el init indicado abajo antes de consultar los outputs. Si falta el estado o el plan propone recrear la infraestructura, detente y verifica el destino. No reutilices planes guardados antes de la migración.
-
-Para preparar la revisión de infraestructura usa [terraform.tfvars.example](infra/terraform.tfvars.example) como guía para el correo de avisos. Conserva el archivo local existente si ya está configurado.
-
-```powershell
-terraform -chdir=infra init "-backend-config=backend.hcl"
-terraform -chdir=infra fmt -check -recursive
-terraform -chdir=infra validate
-terraform -chdir=infra plan
-```
-
-Revisa los posibles reemplazos, eliminaciones y cambios de permisos antes de aprobar un despliegue. Los estados, planes y copias de seguridad pueden contener secretos. Guárdalos fuera de Git y protege sus copias. Mantén versionados [el bloqueo de proveedores](infra/.terraform.lock.hcl) y las plantillas sin datos privados.
-
 ## Mapa del repositorio
 
 | Ruta | Responsabilidad |
