@@ -1,4 +1,4 @@
-name: CD-002.5.3 - Amadís Plan privado y verificación
+name: CD-002.6.1 - Amadís Revisión del plan privado
 
 # Nunca ejecutar automáticamente con aportaciones externas.
 on:
@@ -48,7 +48,7 @@ jobs:
           mask-aws-account-id: true
 
       # Solo se publican en S3 privado. No añadir upload-artifact.
-      - name: Generar y publicar el ZIP y el plan privado
+      - name: Revisar el alcance y publicar el ZIP y el plan privado
         id: publish
         shell: bash
         env:

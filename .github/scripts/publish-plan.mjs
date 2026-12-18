@@ -1,3 +1,4 @@
+import { reviewPlan } from "./plan-scope.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, lstatSync, readFileSync, rmSync } from "node:fs";
@@ -47,6 +48,10 @@ try {
       { stdio: ["ignore", "inherit", "inherit"] });
     if (plan.status !== 0) throw new Error();
     delete env.TF_VAR_budget_email;
+
+    // Si el plan excede el alcance, detener el job antes de cualquier subida.
+    stage = "revisión del alcance del plan";
+    reviewPlan();
 
     // Publicar el plan en último lugar. Una subida parcial nunca produce outputs.
     const outputs = { run_attempt: attempt, commit_sha: env.GITHUB_SHA };
