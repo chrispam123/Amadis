@@ -26,6 +26,8 @@ data "archive_file" "prop004_api" {
   type        = "zip"
   source_dir  = "${path.module}/lambda"
   output_path = "${path.module}/prop004_api.zip"
+  # Normalizar los permisos internos del ZIP entre Windows y el runner Linux.
+  output_file_mode = "0644"
   # Evita que la caché local de Python cambie el ZIP de Lambda en CI.
   excludes = ["__pycache__", "**/__pycache__/**", "**/*.pyc"]
 }

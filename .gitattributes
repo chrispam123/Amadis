@@ -1,0 +1,2 @@
+# Mantener los mismos bytes en Lambda al clonar en Windows y Linux.
+infra/lambda/**/*.py text eol=lf
